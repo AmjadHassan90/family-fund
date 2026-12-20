@@ -7,7 +7,7 @@ const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 
 let data = load(DATA_KEY) || emptyData();
 let config = load(CONFIG_KEY); // {owner, repo, token} أو {local: true}
-let editing = null, entryType = 'expense';
+let editing = null, entryType = 'expense', monthlyFor = null;
 
 const save = () => localStorage.setItem(DATA_KEY, JSON.stringify(data));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,7 +39,7 @@ function render() {
   $('monthlyBtn').textContent = `سجّل دفعة هذا الشهر: ${money(monthly)}`;
 
   const year = today().slice(0, 4);
-  const names = [...new Set([...members, ...entries.filter(e => e.type === 'expense').map(e => e.member)])];
+  const names = [...new Set([...members, ...entries.map(e => e.member).filter(Boolean)])];
   $('byMember').innerHTML = names.map(n =>
     `<div><span>${esc(n)}</span><b>${esc(money(sum(entries.filter(e => e.type === 'expense' && e.member === n && e.date.startsWith(year)))))}</b></div>`
   ).join('') || '<p class="empty">ضيف أفراد العائلة من تاب "أفراد العائلة"</p>';
@@ -51,7 +51,7 @@ function render() {
   const shown = entries.filter(e => !$('filter').value || e.member === $('filter').value);
   $('list').innerHTML = shown.map(e => {
     const isIn = e.type === 'deposit';
-    const title = isIn ? (e.monthly ? 'دفعة شهرية' : 'دفعة') : `${e.category} · ${e.member}`;
+    const title = isIn ? (e.monthly ? 'دفعة شهرية' : 'دفعة') + (e.member ? ' · ' + e.member : '') : `${e.category} · ${e.member}`;
     return `<li><button type="button" data-id="${esc(e.id)}"><span>${esc(title)}<small>${esc(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</small></span><span class="${isIn ? 'in' : 'out'}" dir="auto">${isIn ? '+' : '−'} ${esc(money(e.amount))}</span></button></li>`;
   }).join('') || '<li class="empty">ما في حركات لسا</li>';
 }
@@ -150,13 +150,15 @@ function openEntry(type, entry) {
   editing = entry || null;
   entryType = entry ? entry.type : type;
   const expense = entryType === 'expense';
-  if (expense && !entry && !data.settings.members.length) { tab = 'family'; show(); $('memberError').textContent = 'أول إشي ضيف أفراد العائلة'; return; }
+  if (!entry && !data.settings.members.length) { tab = 'family'; show(); $('memberError').textContent = 'أول إشي ضيف أفراد العائلة'; return; }
   $('entryTitle').textContent = (entry ? 'تعديل ' : '') + (expense ? 'مصروف' : 'دفعة للصندوق');
-  $('memberLabel').hidden = $('categoryLabel').hidden = !expense;
+  $('categoryLabel').hidden = !expense;
+  $('memberText').textContent = expense ? 'اسم الشخص' : 'مين اللي دفع؟';
+  monthlyFor = entry?.monthly || null;
   const names = [...new Set([...data.settings.members, ...(entry?.member ? [entry.member] : [])])];
-  $('member').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
+  $('member').innerHTML = (expense ? '' : '<option value="">اختار الاسم</option>') + names.map(n => `<option>${esc(n)}</option>`).join('');
   $('amount').value = entry ? entry.amount / 1000 : '';
-  if (entry?.member) $('member').value = entry.member;
+  if (entry) $('member').value = entry.member || '';
   const chosen = (entry?.category || '').split(' + ');
   categoryBoxes().forEach(box => { box.checked = chosen.includes(box.value); });
   $('date').value = entry?.date || today();
@@ -173,14 +175,16 @@ $('entryForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const amount = toFils($('amount').value);
   if (!(amount > 0)) { $('entryError').textContent = 'اكتب مبلغ صحيح'; return; }
-  const entry = { id: editing?.id || newId(), type: entryType, amount, date: $('date').value, note: $('note').value.trim(), updated: Date.now() };
+  if (!$('member').value) { $('entryError').textContent = 'اختار مين اللي دفع'; return; }
+  // رقم ثابت لكل شهر: لو انتو الاثنين سجلتوها، بتنحسب مرة وحدة
+  const entry = { id: editing?.id || (monthlyFor ? 'm-' + monthlyFor : newId()), type: entryType, amount, date: $('date').value, note: $('note').value.trim(), updated: Date.now() };
+  entry.member = $('member').value;
   if (entryType === 'expense') {
-    entry.member = $('member').value;
     // حركة قديمة بسبب غير الخيارين بتحتفظ بسببها إذا ما اخترت إشي
     entry.category = categoryBoxes().filter(b => b.checked).map(b => b.value).join(' + ') || editing?.category;
     if (!entry.category) { $('entryError').textContent = 'اختار السبب: دكتور أو صيدلية'; return; }
   }
-  if (editing?.monthly) entry.monthly = editing.monthly;
+  if (monthlyFor) entry.monthly = monthlyFor;
   data.entries = data.entries.filter(e => e.id !== entry.id).concat(entry);
   $('entryDialog').close();
   commit();
@@ -229,13 +233,10 @@ $('deleteBtn').addEventListener('click', () => {
 });
 
 $('monthlyBtn').addEventListener('click', () => {
-  const month = today().slice(0, 7);
-  if (!confirm(`تسجيل دفعة شهر ${month} بمبلغ ${money(data.settings.monthly)}؟`)) return;
-  // رقم ثابت لكل شهر: لو انتو الاثنين كبستوا، بتنحسب مرة وحدة
-  const id = 'm-' + month;
-  data.entries = data.entries.filter(e => e.id !== id)
-    .concat({ id, type: 'deposit', monthly: month, amount: data.settings.monthly, date: today(), note: '', updated: Date.now() });
-  commit();
+  openEntry('deposit');
+  if (!$('entryDialog').open) return;
+  monthlyFor = today().slice(0, 7);
+  $('amount').value = data.settings.monthly / 1000;
 });
 
 function openSettings() {

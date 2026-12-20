@@ -80,15 +80,15 @@
 <dialog id="entryDialog">
   <form id="entryForm">
     <h2 id="entryTitle"></h2>
-    <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
-    <label id="memberLabel">اسم الشخص<select id="member"></select></label>
+    <label id="memberLabel"><span id="memberText"></span><select id="member"></select></label>
     <fieldset id="categoryLabel">
       <legend>السبب (بتقدر تختار الاثنين)</legend>
       <label><input type="checkbox" name="category" value="دكتور"> دكتور</label>
       <label><input type="checkbox" name="category" value="صيدلية"> صيدلية</label>
     </fieldset>
     <label>التاريخ<input id="date" type="date" required></label>
-    <label>ملاحظة<input id="note" maxlength="120" autocomplete="off"></label>
+    <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
+    <label>ملاحظات<input id="note" maxlength="120" autocomplete="off"></label>
     <p id="entryError" class="error" role="alert"></p>
     <button class="primary" type="submit">حفظ</button>
     <button id="deleteBtn" class="danger" type="button">حذف</button>
