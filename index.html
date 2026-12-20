@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="صندوق العائلة">
+<title>صندوق العائلة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>صندوق العائلة</h1>
+  <button id="syncBtn" class="chip" type="button">…</button>
+</header>
+
+<main id="app" hidden>
+  <section class="balance">
+    <span>الرصيد الحالي</span>
+    <strong id="balance">0</strong>
+    <div class="totals"><span>الدفعات <b id="totalIn">0</b></span><span>المصاريف <b id="totalOut">0</b></span></div>
+  </section>
+
+  <button id="monthlyBtn" class="banner" type="button" hidden></button>
+
+  <div class="actions">
+    <button id="addExpense" class="primary" type="button">− مصروف (دكتور / دوا)</button>
+    <button id="addDeposit" type="button">+ دفعة للصندوق</button>
+  </div>
+
+  <section>
+    <h2>مصاريف هاي السنة</h2>
+    <div id="byMember" class="members"></div>
+  </section>
+
+  <section>
+    <div class="row"><h2>السجل</h2><select id="filter" aria-label="تصفية حسب الفرد"></select></div>
+    <ul id="list"></ul>
+  </section>
+
+  <button id="settingsBtn" class="link" type="button">⚙ الإعدادات</button>
+</main>
+
+<main id="setup" hidden>
+  <form id="setupForm">
+    <h2>ربط التطبيق</h2>
+    <p>البيانات بتنحفظ في مستودع <b>خاص</b> على GitHub. نفس المعلومات بتنكتب على التلفونين.</p>
+    <label>اسم المستخدم على GitHub<input id="owner" dir="ltr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label>اسم مستودع البيانات<input id="repo" dir="ltr" value="family-fund-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <label>المفتاح (Token)<input id="token" dir="ltr" type="password" autocomplete="off"></label>
+    <p id="setupError" class="error" role="alert"></p>
+    <button class="primary" type="submit">ربط</button>
+    <button id="localBtn" class="link" type="button">تجربة بدون ربط (على هاد التلفون بس)</button>
+  </form>
+</main>
+
+<dialog id="entryDialog">
+  <form id="entryForm">
+    <h2 id="entryTitle"></h2>
+    <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
+    <label id="memberLabel">لمين؟<select id="member"></select></label>
+    <label id="categoryLabel">النوع<select id="category"><option>دكتور</option><option>دوا</option><option>فحوصات</option><option>أسنان</option><option>غيره</option></select></label>
+    <label>التاريخ<input id="date" type="date" required></label>
+    <label>ملاحظة<input id="note" maxlength="120" autocomplete="off"></label>
+    <p id="entryError" class="error" role="alert"></p>
+    <button class="primary" type="submit">حفظ</button>
+    <button id="deleteBtn" class="danger" type="button">حذف</button>
+    <button class="link" type="button" data-close>إلغاء</button>
+  </form>
+</dialog>
+
+<dialog id="settingsDialog">
+  <form id="settingsForm">
+    <h2>الإعدادات</h2>
+    <label>أفراد العائلة (بينهم فاصلة)<input id="membersInput" autocomplete="off" placeholder="الاسم الأول، الاسم الثاني"></label>
+    <label>المبلغ الشهري<input id="monthlyInput" inputmode="decimal" autocomplete="off"></label>
+    <label>العملة<input id="currencyInput" maxlength="8" autocomplete="off"></label>
+    <p id="settingsError" class="error" role="alert"></p>
+    <button class="primary" type="submit">حفظ</button>
+    <button id="disconnectBtn" class="danger" type="button">فك الربط عن هاد التلفون</button>
+    <button class="link" type="button" data-close>إلغاء</button>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
