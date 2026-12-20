@@ -35,7 +35,11 @@
   </div>
 
   <section>
-    <h2>مصاريف هاي السنة</h2>
+    <h2>أفراد العائلة ومصاريف هاي السنة</h2>
+    <form id="memberForm" class="add">
+      <input id="newMember" maxlength="30" autocomplete="off" placeholder="اسم فرد جديد" aria-label="اسم فرد جديد">
+      <button type="submit">إضافة</button>
+    </form>
     <div id="byMember" class="members"></div>
   </section>
 
@@ -64,8 +68,12 @@
   <form id="entryForm">
     <h2 id="entryTitle"></h2>
     <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
-    <label id="memberLabel">لمين؟<select id="member"></select></label>
-    <label id="categoryLabel">النوع<select id="category"><option>دكتور</option><option>دوا</option><option>فحوصات</option><option>أسنان</option><option>غيره</option></select></label>
+    <label id="memberLabel">اسم الشخص<select id="member"></select></label>
+    <fieldset id="categoryLabel">
+      <legend>السبب (بتقدر تختار الاثنين)</legend>
+      <label><input type="checkbox" name="category" value="دكتور"> دكتور</label>
+      <label><input type="checkbox" name="category" value="صيدلية"> صيدلية</label>
+    </fieldset>
     <label>التاريخ<input id="date" type="date" required></label>
     <label>ملاحظة<input id="note" maxlength="120" autocomplete="off"></label>
     <p id="entryError" class="error" role="alert"></p>

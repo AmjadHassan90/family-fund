@@ -34,4 +34,10 @@ label input,label select{color:var(--text);width:100%;font-size:1rem}
 dialog{width:min(480px,calc(100vw - 24px));border:0;border-radius:20px;background:var(--bg);color:var(--text);padding:16px}
 dialog::backdrop{background:#0008}
 dialog h2{margin:0}
+.add{grid-template-columns:1fr auto;margin-bottom:8px}
+.add input{min-width:0}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+legend{font-size:.9rem;color:var(--muted);padding:0;margin-bottom:4px}
+fieldset label{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--text);font-size:1rem}
+fieldset label input{width:22px;height:22px;min-height:0;accent-color:var(--brand)}
 .error{color:var(--red);margin:0;min-height:0}

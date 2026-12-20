@@ -42,7 +42,7 @@ function render() {
   const names = [...new Set([...members, ...entries.filter(e => e.type === 'expense').map(e => e.member)])];
   $('byMember').innerHTML = names.map(n =>
     `<div><span>${esc(n)}</span><b>${esc(money(sum(entries.filter(e => e.type === 'expense' && e.member === n && e.date.startsWith(year)))))}</b></div>`
-  ).join('') || '<p class="empty">ضيف أفراد العائلة من الإعدادات</p>';
+  ).join('') || '<p class="empty">ضيف أول اسم من الخانة فوق</p>';
 
   const chosen = $('filter').value;
   $('filter').innerHTML = '<option value="">الكل</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
@@ -134,14 +134,15 @@ function openEntry(type, entry) {
   editing = entry || null;
   entryType = entry ? entry.type : type;
   const expense = entryType === 'expense';
-  if (expense && !data.settings.members.length) { openSettings(); $('settingsError').textContent = 'أول إشي دخّل أسماء أفراد العائلة'; return; }
+  if (expense && !entry && !data.settings.members.length) { alert('أول إشي ضيف أسماء أفراد العائلة'); $('newMember').focus(); return; }
   $('entryTitle').textContent = (entry ? 'تعديل ' : '') + (expense ? 'مصروف' : 'دفعة للصندوق');
   $('memberLabel').hidden = $('categoryLabel').hidden = !expense;
   const names = [...new Set([...data.settings.members, ...(entry?.member ? [entry.member] : [])])];
   $('member').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
   $('amount').value = entry ? entry.amount / 1000 : '';
   if (entry?.member) $('member').value = entry.member;
-  $('category').value = entry?.category || 'دكتور';
+  const chosen = (entry?.category || '').split(' + ');
+  categoryBoxes().forEach(box => { box.checked = chosen.includes(box.value); });
   $('date').value = entry?.date || today();
   $('note').value = entry?.note || '';
   $('entryError').textContent = '';
@@ -149,6 +150,7 @@ function openEntry(type, entry) {
   $('entryDialog').showModal();
 }
 
+const categoryBoxes = () => [...document.querySelectorAll('[name=category]')];
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 $('entryForm').addEventListener('submit', ev => {
@@ -156,10 +158,25 @@ $('entryForm').addEventListener('submit', ev => {
   const amount = toFils($('amount').value);
   if (!(amount > 0)) { $('entryError').textContent = 'اكتب مبلغ صحيح'; return; }
   const entry = { id: editing?.id || newId(), type: entryType, amount, date: $('date').value, note: $('note').value.trim(), updated: Date.now() };
-  if (entryType === 'expense') { entry.member = $('member').value; entry.category = $('category').value; }
+  if (entryType === 'expense') {
+    entry.member = $('member').value;
+    // حركة قديمة بسبب غير الخيارين بتحتفظ بسببها إذا ما اخترت إشي
+    entry.category = categoryBoxes().filter(b => b.checked).map(b => b.value).join(' + ') || editing?.category;
+    if (!entry.category) { $('entryError').textContent = 'اختار السبب: دكتور أو صيدلية'; return; }
+  }
   if (editing?.monthly) entry.monthly = editing.monthly;
   data.entries = data.entries.filter(e => e.id !== entry.id).concat(entry);
   $('entryDialog').close();
+  commit();
+});
+
+$('memberForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const name = $('newMember').value.replace(/[،,]/g, ' ').trim();
+  if (!name) return;
+  const s = data.settings;
+  if (!s.members.includes(name)) data.settings = { ...s, members: [...s.members, name], updated: Date.now() };
+  $('newMember').value = '';
   commit();
 });
 
