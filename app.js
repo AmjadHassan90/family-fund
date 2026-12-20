@@ -42,7 +42,7 @@ function render() {
   const names = [...new Set([...members, ...entries.filter(e => e.type === 'expense').map(e => e.member)])];
   $('byMember').innerHTML = names.map(n =>
     `<div><span>${esc(n)}</span><b>${esc(money(sum(entries.filter(e => e.type === 'expense' && e.member === n && e.date.startsWith(year)))))}</b></div>`
-  ).join('') || '<p class="empty">ضيف أول اسم من الخانة فوق</p>';
+  ).join('') || '<p class="empty">ضيف أفراد العائلة من تاب "أفراد العائلة"</p>';
 
   const chosen = $('filter').value;
   $('filter').innerHTML = '<option value="">الكل</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
@@ -56,11 +56,27 @@ function render() {
   }).join('') || '<li class="empty">ما في حركات لسا</li>';
 }
 
+let tab = 'app';
 function show() {
   $('setup').hidden = !!config;
-  $('app').hidden = !config;
-  $('syncBtn').hidden = !config;
-  if (config) render();
+  $('tabs').hidden = $('syncBtn').hidden = !config;
+  $('app').hidden = !config || tab !== 'app';
+  $('family').hidden = !config || tab !== 'family';
+  for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.tab === tab);
+  if (config) { render(); renderMembers(); }
+}
+
+function age(birth) {
+  const now = today();
+  return Number(now.slice(0, 4)) - Number(birth.slice(0, 4)) - (now.slice(5) < birth.slice(5) ? 1 : 0);
+}
+
+function renderMembers() {
+  const { members, births = {} } = data.settings;
+  $('members').innerHTML = members.map(n => {
+    const b = births[n];
+    return `<li><button type="button" data-edit="${esc(n)}"><span>${esc(n)}<small>${b ? `تاريخ الميلاد: ${esc(b)} · العمر ${esc(age(b))}` : 'اكبس لتضيف تاريخ الميلاد'}</small></span></button><button type="button" class="danger" data-remove="${esc(n)}">حذف</button></li>`;
+  }).join('') || '<li class="empty">ما في أفراد لسا</li>';
 }
 
 // ---------- المزامنة مع GitHub ----------
@@ -127,14 +143,14 @@ function sync() {
   return syncing;
 }
 
-function commit() { save(); render(); sync(); }
+function commit() { save(); show(); sync(); }
 
 // ---------- الإدخال ----------
 function openEntry(type, entry) {
   editing = entry || null;
   entryType = entry ? entry.type : type;
   const expense = entryType === 'expense';
-  if (expense && !entry && !data.settings.members.length) { alert('أول إشي ضيف أسماء أفراد العائلة'); $('newMember').focus(); return; }
+  if (expense && !entry && !data.settings.members.length) { tab = 'family'; show(); $('memberError').textContent = 'أول إشي ضيف أفراد العائلة'; return; }
   $('entryTitle').textContent = (entry ? 'تعديل ' : '') + (expense ? 'مصروف' : 'دفعة للصندوق');
   $('memberLabel').hidden = $('categoryLabel').hidden = !expense;
   const names = [...new Set([...data.settings.members, ...(entry?.member ? [entry.member] : [])])];
@@ -172,12 +188,37 @@ $('entryForm').addEventListener('submit', ev => {
 
 $('memberForm').addEventListener('submit', ev => {
   ev.preventDefault();
-  const name = $('newMember').value.replace(/[،,]/g, ' ').trim();
-  if (!name) return;
+  const name = $('newMember').value.replace(/[،,]/g, ' ').trim(), birth = $('birth').value;
+  if (!name || !birth) { $('memberError').textContent = 'اكتب الاسم وتاريخ الميلاد'; return; }
+  if (birth > today()) { $('memberError').textContent = 'تاريخ الميلاد لازم يكون قبل اليوم'; return; }
   const s = data.settings;
-  if (!s.members.includes(name)) data.settings = { ...s, members: [...s.members, name], updated: Date.now() };
-  $('newMember').value = '';
+  // نفس الاسم = تعديل تاريخ ميلاده
+  const members = s.members.includes(name) ? s.members : [...s.members, name];
+  data.settings = { ...s, members, births: { ...s.births, [name]: birth }, updated: Date.now() };
+  $('memberForm').reset();
+  $('memberError').textContent = '';
   commit();
+});
+
+$('members').addEventListener('click', ev => {
+  const button = ev.target.closest('button');
+  if (!button) return;
+  const { edit, remove } = button.dataset, s = data.settings;
+  if (edit) {
+    $('newMember').value = edit;
+    $('birth').value = s.births?.[edit] || '';
+    $('birth').focus();
+  } else if (confirm(`حذف ${remove} من أفراد العائلة؟ مصاريفه المسجلة بتضل بالسجل.`)) {
+    const births = { ...s.births };
+    delete births[remove];
+    data.settings = { ...s, members: s.members.filter(n => n !== remove), births, updated: Date.now() };
+    commit();
+  }
+});
+
+$('tabs').addEventListener('click', ev => {
+  const button = ev.target.closest('button');
+  if (button) { tab = button.dataset.tab; show(); }
 });
 
 $('deleteBtn').addEventListener('click', () => {
@@ -199,7 +240,6 @@ $('monthlyBtn').addEventListener('click', () => {
 
 function openSettings() {
   const s = data.settings;
-  $('membersInput').value = s.members.join('، ');
   $('monthlyInput').value = s.monthly ? s.monthly / 1000 : '';
   $('currencyInput').value = s.currency;
   $('settingsError').textContent = '';
@@ -210,8 +250,7 @@ $('settingsForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const monthly = $('monthlyInput').value.trim() ? toFils($('monthlyInput').value) : 0;
   if (Number.isNaN(monthly)) { $('settingsError').textContent = 'المبلغ الشهري مش صحيح'; return; }
-  const members = [...new Set($('membersInput').value.split(/[،,]/).map(n => n.trim()).filter(Boolean))];
-  data.settings = { members, monthly, currency: $('currencyInput').value.trim() || 'د.أ', updated: Date.now() };
+  data.settings = { ...data.settings, monthly, currency: $('currencyInput').value.trim() || 'د.أ', updated: Date.now() };
   $('settingsDialog').close();
   commit();
 });
@@ -221,7 +260,7 @@ $('disconnectBtn').addEventListener('click', () => {
   if (!confirm(warning)) return;
   localStorage.removeItem(CONFIG_KEY);
   localStorage.removeItem(DATA_KEY);
-  config = null; data = emptyData();
+  config = null; data = emptyData(); tab = 'app';
   $('settingsDialog').close();
   show();
 });
@@ -245,13 +284,13 @@ $('setupForm').addEventListener('submit', async ev => {
   $('token').value = '';
   show();
   await sync();
-  if (!data.settings.members.length) openSettings();
+  if (!data.settings.members.length) { tab = 'family'; show(); }
 });
 
 $('localBtn').addEventListener('click', () => {
   config = { local: true };
   localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
-  show(); sync(); openSettings();
+  tab = 'family'; show(); sync();
 });
 
 $('addExpense').addEventListener('click', () => openEntry('expense'));

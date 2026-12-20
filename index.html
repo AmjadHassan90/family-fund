@@ -20,6 +20,11 @@
   <button id="syncBtn" class="chip" type="button">…</button>
 </header>
 
+<nav id="tabs" hidden>
+  <button type="button" data-tab="app" aria-current="page">الصندوق</button>
+  <button type="button" data-tab="family">أفراد العائلة</button>
+</nav>
+
 <main id="app" hidden>
   <section class="balance">
     <span>الرصيد الحالي</span>
@@ -30,16 +35,12 @@
   <button id="monthlyBtn" class="banner" type="button" hidden></button>
 
   <div class="actions">
-    <button id="addExpense" class="primary" type="button">− مصروف (دكتور / دوا)</button>
+    <button id="addExpense" class="primary" type="button">− مصروف (دكتور / صيدلية)</button>
     <button id="addDeposit" type="button">+ دفعة للصندوق</button>
   </div>
 
   <section>
-    <h2>أفراد العائلة ومصاريف هاي السنة</h2>
-    <form id="memberForm" class="add">
-      <input id="newMember" maxlength="30" autocomplete="off" placeholder="اسم فرد جديد" aria-label="اسم فرد جديد">
-      <button type="submit">إضافة</button>
-    </form>
+    <h2>مصاريف هاي السنة</h2>
     <div id="byMember" class="members"></div>
   </section>
 
@@ -49,6 +50,18 @@
   </section>
 
   <button id="settingsBtn" class="link" type="button">⚙ الإعدادات</button>
+</main>
+
+<main id="family" hidden>
+  <h2>إضافة فرد</h2>
+  <form id="memberForm">
+    <label>الاسم<input id="newMember" maxlength="30" autocomplete="off" required></label>
+    <label>تاريخ الميلاد<input id="birth" type="date" required></label>
+    <p id="memberError" class="error" role="alert"></p>
+    <button class="primary" type="submit">حفظ</button>
+  </form>
+  <h2>أفراد العائلة</h2>
+  <ul id="members"></ul>
 </main>
 
 <main id="setup" hidden>
@@ -86,7 +99,6 @@
 <dialog id="settingsDialog">
   <form id="settingsForm">
     <h2>الإعدادات</h2>
-    <label>أفراد العائلة (بينهم فاصلة)<input id="membersInput" autocomplete="off" placeholder="الاسم الأول، الاسم الثاني"></label>
     <label>المبلغ الشهري<input id="monthlyInput" inputmode="decimal" autocomplete="off"></label>
     <label>العملة<input id="currencyInput" maxlength="8" autocomplete="off"></label>
     <p id="settingsError" class="error" role="alert"></p>
