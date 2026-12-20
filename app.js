@@ -80,35 +80,25 @@ function renderMembers() {
   }).join('') || '<li class="empty">ما في أفراد لسا</li>';
 }
 
-// ---------- التحليل الشهري ----------
-function totals(list) {
-  const sum = type => list.filter(e => e.type === type).reduce((s, e) => s + e.amount, 0);
-  const paid = sum('deposit'), spent = sum('expense');
-  return { paid, spent, net: paid - spent };
-}
-// أرقام الجدول بدون العملة حتى تتسع على شاشة التلفون
-const num = fils => (fils / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
-const cells = t => `<td>${num(t.paid)}</td><td>${num(t.spent)}</td><td class="${t.net < 0 ? 'out' : 'in'}" dir="ltr">${num(t.net)}</td>`;
-
+// ---------- تحليل الصرف ----------
 function renderAnalysis() {
-  const entries = live(), now = today().slice(0, 7);
-  const months = [...new Set([now, ...entries.map(e => e.date.slice(0, 7))])].sort().reverse();
-  const chosen = months.includes($('month').value) ? $('month').value : now;
-  $('month').innerHTML = months.map(m => `<option>${esc(m)}</option>`).join('');
+  const expenses = live().filter(e => e.type === 'expense'), now = today().slice(0, 7);
+  const months = [...new Set([now, ...expenses.map(e => e.date.slice(0, 7))])].sort().reverse();
+  const before = $('month').value;
+  const chosen = before === 'all' || months.includes(before) ? before : now;
+  $('month').innerHTML = '<option value="all">كل الأشهر</option>' + months.map(m => `<option>${esc(m)}</option>`).join('');
   $('month').value = chosen;
 
-  const inMonth = entries.filter(e => e.date.startsWith(chosen));
-  const all = totals(inMonth);
-  const balance = totals(entries.filter(e => e.date.slice(0, 7) <= chosen)).net;
-  $('monthSummary').innerHTML = [['دخل الصندوق', all.paid], ['المصاريف', all.spent], ['الفرق', all.net], ['الرصيد آخر الشهر', balance]]
-    .map(([label, value]) => `<div><span>${label}</span><b dir="auto">${esc(money(value))}</b></div>`).join('');
+  const sum = list => list.reduce((s, e) => s + e.amount, 0);
+  const inPeriod = chosen === 'all' ? expenses : expenses.filter(e => e.date.startsWith(chosen));
+  $('monthSummary').innerHTML = `<div><span>${chosen === 'all' ? 'من البداية' : esc(chosen)}</span><b dir="auto">${esc(money(sum(inPeriod)))}</b></div>`;
 
-  const names = [...new Set([...data.settings.members, ...inMonth.map(e => e.member || '')])];
+  const names = [...new Set([...data.settings.members, ...inPeriod.map(e => e.member)])];
   $('monthPeople').innerHTML = names.map(n =>
-    `<tr><td>${esc(n || 'بدون اسم')}</td>${cells(totals(inMonth.filter(e => (e.member || '') === n)))}</tr>`
-  ).join('') || '<tr><td colspan="4" class="empty">ما في بيانات</td></tr>';
+    `<tr><td>${esc(n)}</td><td>${esc(money(sum(inPeriod.filter(e => e.member === n))))}</td></tr>`
+  ).join('') || '<tr><td colspan="2" class="empty">ما في بيانات</td></tr>';
 
-  $('allMonths').innerHTML = months.map(m => `<tr><td>${esc(m)}</td>${cells(totals(entries.filter(e => e.date.startsWith(m))))}</tr>`).join('');
+  $('allMonths').innerHTML = months.map(m => `<tr><td>${esc(m)}</td><td>${esc(money(sum(expenses.filter(e => e.date.startsWith(m)))))}</td></tr>`).join('');
 }
 
 // ---------- المزامنة مع GitHub ----------
