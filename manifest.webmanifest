@@ -1,6 +1,6 @@
 {
-  "name": "صندوق العائلة",
-  "short_name": "الصندوق",
+  "name": "صندوق عائلة أمجد وهبة",
+  "short_name": "أمجد وهبة",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -9,7 +9,7 @@
   "background_color": "#0f766e",
   "theme_color": "#0f766e",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "heart-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "heart-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
