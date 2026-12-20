@@ -62,8 +62,9 @@ function show() {
   $('tabs').hidden = $('syncBtn').hidden = !config;
   $('app').hidden = !config || tab !== 'app';
   $('family').hidden = !config || tab !== 'family';
+  $('analysis').hidden = !config || tab !== 'analysis';
   for (const b of $('tabs').children) b.toggleAttribute('aria-current', b.dataset.tab === tab);
-  if (config) { render(); renderMembers(); }
+  if (config) { render(); renderMembers(); renderAnalysis(); }
 }
 
 function age(birth) {
@@ -77,6 +78,37 @@ function renderMembers() {
     const b = births[n];
     return `<li><button type="button" data-edit="${esc(n)}"><span>${esc(n)}<small>${b ? `تاريخ الميلاد: ${esc(b)} · العمر ${esc(age(b))}` : 'اكبس لتضيف تاريخ الميلاد'}</small></span></button><button type="button" class="danger" data-remove="${esc(n)}">حذف</button></li>`;
   }).join('') || '<li class="empty">ما في أفراد لسا</li>';
+}
+
+// ---------- التحليل الشهري ----------
+function totals(list) {
+  const sum = type => list.filter(e => e.type === type).reduce((s, e) => s + e.amount, 0);
+  const paid = sum('deposit'), spent = sum('expense');
+  return { paid, spent, net: paid - spent };
+}
+// أرقام الجدول بدون العملة حتى تتسع على شاشة التلفون
+const num = fils => (fils / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 });
+const cells = t => `<td>${num(t.paid)}</td><td>${num(t.spent)}</td><td class="${t.net < 0 ? 'out' : 'in'}" dir="ltr">${num(t.net)}</td>`;
+
+function renderAnalysis() {
+  const entries = live(), now = today().slice(0, 7);
+  const months = [...new Set([now, ...entries.map(e => e.date.slice(0, 7))])].sort().reverse();
+  const chosen = months.includes($('month').value) ? $('month').value : now;
+  $('month').innerHTML = months.map(m => `<option>${esc(m)}</option>`).join('');
+  $('month').value = chosen;
+
+  const inMonth = entries.filter(e => e.date.startsWith(chosen));
+  const all = totals(inMonth);
+  const balance = totals(entries.filter(e => e.date.slice(0, 7) <= chosen)).net;
+  $('monthSummary').innerHTML = [['دخل الصندوق', all.paid], ['المصاريف', all.spent], ['الفرق', all.net], ['الرصيد آخر الشهر', balance]]
+    .map(([label, value]) => `<div><span>${label}</span><b dir="auto">${esc(money(value))}</b></div>`).join('');
+
+  const names = [...new Set([...data.settings.members, ...inMonth.map(e => e.member || '')])];
+  $('monthPeople').innerHTML = names.map(n =>
+    `<tr><td>${esc(n || 'بدون اسم')}</td>${cells(totals(inMonth.filter(e => (e.member || '') === n)))}</tr>`
+  ).join('') || '<tr><td colspan="4" class="empty">ما في بيانات</td></tr>';
+
+  $('allMonths').innerHTML = months.map(m => `<tr><td>${esc(m)}</td>${cells(totals(entries.filter(e => e.date.startsWith(m))))}</tr>`).join('');
 }
 
 // ---------- المزامنة مع GitHub ----------
@@ -174,7 +206,7 @@ const categoryBoxes = () => [...document.querySelectorAll('[name=category]')];
 const checkedKinds = () => categoryBoxes().filter(b => b.checked).map(b => b.value);
 // أسماء الأسباب اللي كانت بالنسخة القديمة
 const OLD_KINDS = { 'دكتور': 'زيارة طبيب', 'صيدلية': 'أدوية من الصيدلية', 'دوا': 'أدوية من الصيدلية' };
-const DETAILS = { doctorFields: ['زيارة طبيب', ['doctor', 'diagnosis']], hospitalFields: ['دخول مستشفى', ['hospital', 'from', 'to']] };
+const DETAILS = { doctorFields: ['زيارة طبيب', ['doctor', 'diagnosis']], hospitalFields: ['دخول مستشفى', ['hospital', 'from', 'to']], otherFields: ['غيره', ['other']] };
 function showDetails() {
   for (const [box, [kind]] of Object.entries(DETAILS)) $(box).hidden = entryType !== 'expense' || !checkedKinds().includes(kind);
 }
@@ -182,7 +214,7 @@ $('categoryLabel').addEventListener('change', showDetails);
 
 function details(e) {
   const stay = e.from ? `من ${e.from}${e.to ? ' إلى ' + e.to : ''}` : '';
-  return [e.doctor && 'الطبيب: ' + e.doctor, e.diagnosis && 'التشخيص: ' + e.diagnosis, e.hospital && 'مستشفى: ' + e.hospital, stay, e.note]
+  return [e.doctor && 'الطبيب: ' + e.doctor, e.diagnosis && 'التشخيص: ' + e.diagnosis, e.hospital && 'مستشفى: ' + e.hospital, stay, e.other && 'غيره: ' + e.other, e.note]
     .filter(Boolean).map(t => `<small>${esc(t)}</small>`).join('');
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -319,6 +351,7 @@ $('addExpense').addEventListener('click', () => openEntry('expense'));
 $('addDeposit').addEventListener('click', () => openEntry('deposit'));
 $('settingsBtn').addEventListener('click', openSettings);
 $('filter').addEventListener('change', render);
+$('month').addEventListener('change', renderAnalysis);
 $('syncBtn').addEventListener('click', sync);
 $('list').addEventListener('click', ev => {
   const button = ev.target.closest('button[data-id]');

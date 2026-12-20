@@ -22,6 +22,7 @@
 
 <nav id="tabs" hidden>
   <button type="button" data-tab="app" aria-current="page">الصندوق</button>
+  <button type="button" data-tab="analysis">التحليل</button>
   <button type="button" data-tab="family">أفراد العائلة</button>
 </nav>
 
@@ -50,6 +51,16 @@
   </section>
 
   <button id="settingsBtn" class="link" type="button">⚙ الإعدادات</button>
+</main>
+
+<main id="analysis" hidden>
+  <label>الشهر<select id="month"></select></label>
+  <h2>بشكل عام</h2>
+  <div id="monthSummary" class="members"></div>
+  <h2>لكل شخص بهاد الشهر</h2>
+  <table><thead><tr><th>الاسم</th><th>دفع</th><th>صرف</th><th>الفرق</th></tr></thead><tbody id="monthPeople"></tbody></table>
+  <h2>كل الأشهر</h2>
+  <table><thead><tr><th>الشهر</th><th>دخل</th><th>صرف</th><th>الفرق</th></tr></thead><tbody id="allMonths"></tbody></table>
 </main>
 
 <main id="family" hidden>
@@ -100,6 +111,9 @@
       <label>اسم المستشفى<input id="hospital" maxlength="60" autocomplete="off"></label>
       <label>من تاريخ<input id="from" type="date"></label>
       <label>إلى تاريخ<input id="to" type="date"></label>
+    </div>
+    <div id="otherFields" class="extra" hidden>
+      <label>شو هو؟<input id="other" maxlength="60" autocomplete="off"></label>
     </div>
     <label>التاريخ<input id="date" type="date" required></label>
     <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
