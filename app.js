@@ -14,7 +14,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // المبالغ بالقروش/الفلسات (أعداد صحيحة) حتى ما يصير خطأ تقريب
 const money = fils => (fils / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }) + ' ' + data.settings.currency;
 const toFils = text => {
-  const t = String(text).trim()
+  const raw = String(text).trim();
+  // "1,000" ملتبسة (ألف ولا دينار؟) فبنرفضها بدل ما نخمّن
+  if (/[,٬][0-9٠-٩]{3}/.test(raw)) return NaN;
+  const t = raw
     .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
     .replace(/[٫,]/g, '.');
   return /^\d+(\.\d{1,3})?$/.test(t) ? Math.round(Number(t) * 1000) : NaN;
@@ -114,6 +117,41 @@ async function api(cfg, path, options = {}) {
 const encode = text => btoa(Array.from(new TextEncoder().encode(text), b => String.fromCharCode(b)).join(''));
 const decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
+// كل فرد إله وقت تعديل خاص (people)، والمحذوف بضل معلّم. members و births بينحسبوا منها
+function normalize(s) {
+  const people = { ...s.people };
+  for (const n of s.members) {
+    if (!Object.hasOwn(people, n)) people[n] = { birth: s.births?.[n] || '', updated: s.updated };
+  }
+  const keys = Object.keys(people).sort();
+  const members = [...new Set([...s.members, ...keys])].filter(n => !people[n].removed);
+  return {
+    members,
+    births: Object.fromEntries(keys.filter(n => !people[n].removed && people[n].birth).map(n => [n, people[n].birth])),
+    monthly: s.monthly, currency: s.currency, updated: s.updated, moneyUpdated: s.moneyUpdated ?? s.updated,
+    people: Object.fromEntries(keys.map(n => [n, people[n]]))
+  };
+}
+
+function mergeSettings(a, b) {
+  const x = normalize(a), y = normalize(b);
+  const [newer, older] = x.updated >= y.updated ? [x, y] : [y, x];
+  const people = { ...older.people };
+  for (const [n, p] of Object.entries(newer.people)) {
+    if (!Object.hasOwn(people, n) || p.updated >= people[n].updated) people[n] = p;
+  }
+  const money = x.moneyUpdated >= y.moneyUpdated ? x : y;
+  return normalize({
+    members: [...new Set([...newer.members, ...older.members])], people,
+    monthly: money.monthly, currency: money.currency, updated: newer.updated, moneyUpdated: money.moneyUpdated
+  });
+}
+
+function setPerson(name, record) {
+  const s = normalize(data.settings), now = Date.now();
+  data.settings = normalize({ ...s, people: { ...s.people, [name]: { ...record, updated: now } }, updated: now });
+}
+
 // الأحدث تعديلاً هو اللي بفوز، والمحذوف بضل معلّم حتى ما يرجع من التلفون الثاني
 function merge(a, b) {
   const byId = new Map();
@@ -122,7 +160,7 @@ function merge(a, b) {
     if (!old || e.updated > old.updated) byId.set(e.id, e);
   }
   return {
-    settings: a.settings.updated >= b.settings.updated ? a.settings : b.settings,
+    settings: mergeSettings(a.settings, b.settings),
     entries: [...byId.values()].sort((x, y) => x.id.localeCompare(y.id))
   };
 }
@@ -216,10 +254,10 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 $('entryForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const amount = toFils($('amount').value);
-  if (!(amount > 0)) { $('entryError').textContent = 'اكتب مبلغ صحيح'; return; }
+  if (!(amount > 0)) { $('entryError').textContent = 'اكتب مبلغ صحيح بدون فاصلة آلاف، مثلاً 1000 أو 12.5'; return; }
   if (!$('member').value) { $('entryError').textContent = 'اختار مين اللي دفع'; return; }
-  // رقم ثابت لكل شهر: لو انتو الاثنين سجلتوها، بتنحسب مرة وحدة
-  const entry = { id: editing?.id || (monthlyFor ? 'm-' + monthlyFor : newId()), type: entryType, amount, date: $('date').value, note: $('note').value.trim(), updated: Date.now() };
+  // رقم ثابت لكل شهر ولكل دافع: نفس الدفعة من تلفونين بتنحسب مرة، ودفعة كل شخص بتضل لحالها
+  const entry = { id: editing?.id || (monthlyFor ? `m-${monthlyFor}-${$('member').value}` : newId()), type: entryType, amount, date: $('date').value, note: $('note').value.trim(), updated: Date.now() };
   entry.member = $('member').value;
   if (entryType === 'expense') {
     // حركة قديمة بسبب غير الخيارين بتحتفظ بسببها إذا ما اخترت إشي
@@ -242,10 +280,8 @@ $('memberForm').addEventListener('submit', ev => {
   const name = $('newMember').value.replace(/[،,]/g, ' ').trim(), birth = $('birth').value;
   if (!name || !birth) { $('memberError').textContent = 'اكتب الاسم وتاريخ الميلاد'; return; }
   if (birth > today()) { $('memberError').textContent = 'تاريخ الميلاد لازم يكون قبل اليوم'; return; }
-  const s = data.settings;
   // نفس الاسم = تعديل تاريخ ميلاده
-  const members = s.members.includes(name) ? s.members : [...s.members, name];
-  data.settings = { ...s, members, births: { ...s.births, [name]: birth }, updated: Date.now() };
+  setPerson(name, { birth });
   $('memberForm').reset();
   $('memberError').textContent = '';
   commit();
@@ -260,9 +296,7 @@ $('members').addEventListener('click', ev => {
     $('birth').value = s.births?.[edit] || '';
     $('birth').focus();
   } else if (confirm(`حذف ${remove} من أفراد العائلة؟ مصاريفه المسجلة بتضل بالسجل.`)) {
-    const births = { ...s.births };
-    delete births[remove];
-    data.settings = { ...s, members: s.members.filter(n => n !== remove), births, updated: Date.now() };
+    setPerson(remove, { removed: true });
     commit();
   }
 });
@@ -297,8 +331,8 @@ function openSettings() {
 $('settingsForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const monthly = $('monthlyInput').value.trim() ? toFils($('monthlyInput').value) : 0;
-  if (Number.isNaN(monthly)) { $('settingsError').textContent = 'المبلغ الشهري مش صحيح'; return; }
-  data.settings = { ...data.settings, monthly, currency: $('currencyInput').value.trim() || 'د.أ', updated: Date.now() };
+  if (Number.isNaN(monthly)) { $('settingsError').textContent = 'المبلغ الشهري مش صحيح. اكتبه بدون فاصلة آلاف'; return; }
+  data.settings = { ...data.settings, monthly, currency: $('currencyInput').value.trim() || 'د.أ', updated: Date.now(), moneyUpdated: Date.now() };
   $('settingsDialog').close();
   commit();
 });
@@ -356,5 +390,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 window.addEventListener('online', sync);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+data.settings = normalize(data.settings);
 show();
 sync();
