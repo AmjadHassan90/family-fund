@@ -20,6 +20,9 @@ const toFils = text => {
   return /^\d+(\.\d{1,3})?$/.test(t) ? Math.round(Number(t) * 1000) : NaN;
 };
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+// التاريخ يوم/شهر/سنة، ودايماً من اليسار لليمين حتى وسط الكلام العربي
+const dmy = iso => iso.split('-').reverse().join('/');
+const dateHtml = iso => `<bdi dir="ltr">${esc(dmy(iso))}</bdi>`;
 const live = () => data.entries.filter(e => !e.deleted);
 
 // ---------- العرض ----------
@@ -52,7 +55,7 @@ function render() {
   $('list').innerHTML = shown.map(e => {
     const isIn = e.type === 'deposit';
     const title = isIn ? (e.monthly ? 'دفعة شهرية' : 'دفعة') + (e.member ? ' · ' + e.member : '') : `${e.category} · ${e.member}`;
-    return `<li><button type="button" data-id="${esc(e.id)}"><span>${esc(title)}<small>${esc(e.date)}</small>${details(e)}</span><span class="${isIn ? 'in' : 'out'}" dir="auto">${isIn ? '+' : '−'} ${esc(money(e.amount))}</span></button></li>`;
+    return `<li><button type="button" data-id="${esc(e.id)}"><span>${esc(title)}<small>${dateHtml(e.date)}</small>${details(e)}</span><span class="${isIn ? 'in' : 'out'}" dir="auto">${isIn ? '+' : '−'} ${esc(money(e.amount))}</span></button></li>`;
   }).join('') || '<li class="empty">ما في حركات لسا</li>';
 }
 
@@ -76,7 +79,7 @@ function renderMembers() {
   const { members, births = {} } = data.settings;
   $('members').innerHTML = members.map(n => {
     const b = births[n];
-    return `<li><button type="button" data-edit="${esc(n)}"><span>${esc(n)}<small>${b ? `تاريخ الميلاد: ${esc(b)} · العمر ${esc(age(b))}` : 'اكبس لتضيف تاريخ الميلاد'}</small></span></button><button type="button" class="danger" data-remove="${esc(n)}">حذف</button></li>`;
+    return `<li><button type="button" data-edit="${esc(n)}"><span>${esc(n)}<small>${b ? `تاريخ الميلاد: ${dateHtml(b)} · العمر ${esc(age(b))}` : 'اكبس لتضيف تاريخ الميلاد'}</small></span></button><button type="button" class="danger" data-remove="${esc(n)}">حذف</button></li>`;
   }).join('') || '<li class="empty">ما في أفراد لسا</li>';
 }
 
@@ -86,19 +89,19 @@ function renderAnalysis() {
   const months = [...new Set([now, ...expenses.map(e => e.date.slice(0, 7))])].sort().reverse();
   const before = $('month').value;
   const chosen = before === 'all' || months.includes(before) ? before : now;
-  $('month').innerHTML = '<option value="all">كل الأشهر</option>' + months.map(m => `<option>${esc(m)}</option>`).join('');
+  $('month').innerHTML = '<option value="all">كل الأشهر</option>' + months.map(m => `<option value="${esc(m)}">${esc(dmy(m))}</option>`).join('');
   $('month').value = chosen;
 
   const sum = list => list.reduce((s, e) => s + e.amount, 0);
   const inPeriod = chosen === 'all' ? expenses : expenses.filter(e => e.date.startsWith(chosen));
-  $('monthSummary').innerHTML = `<div><span>${chosen === 'all' ? 'من البداية' : esc(chosen)}</span><b dir="auto">${esc(money(sum(inPeriod)))}</b></div>`;
+  $('monthSummary').innerHTML = `<div><span>${chosen === 'all' ? 'من البداية' : dateHtml(chosen)}</span><b dir="auto">${esc(money(sum(inPeriod)))}</b></div>`;
 
   const names = [...new Set([...data.settings.members, ...inPeriod.map(e => e.member)])];
   $('monthPeople').innerHTML = names.map(n =>
     `<tr><td>${esc(n)}</td><td>${esc(money(sum(inPeriod.filter(e => e.member === n))))}</td></tr>`
   ).join('') || '<tr><td colspan="2" class="empty">ما في بيانات</td></tr>';
 
-  $('allMonths').innerHTML = months.map(m => `<tr><td>${esc(m)}</td><td>${esc(money(sum(expenses.filter(e => e.date.startsWith(m)))))}</td></tr>`).join('');
+  $('allMonths').innerHTML = months.map(m => `<tr><td>${dateHtml(m)}</td><td>${esc(money(sum(expenses.filter(e => e.date.startsWith(m)))))}</td></tr>`).join('');
 }
 
 // ---------- المزامنة مع GitHub ----------
@@ -203,9 +206,10 @@ function showDetails() {
 $('categoryLabel').addEventListener('change', showDetails);
 
 function details(e) {
-  const stay = e.from ? `من ${e.from}${e.to ? ' إلى ' + e.to : ''}` : '';
-  return [e.doctor && 'الطبيب: ' + e.doctor, e.diagnosis && 'التشخيص: ' + e.diagnosis, e.hospital && 'مستشفى: ' + e.hospital, stay, e.other && 'غيره: ' + e.other, e.note]
-    .filter(Boolean).map(t => `<small>${esc(t)}</small>`).join('');
+  const stay = e.from ? `من ${dateHtml(e.from)}${e.to ? ' إلى ' + dateHtml(e.to) : ''}` : '';
+  const text = (label, value) => value ? esc(label + value) : '';
+  return [text('الطبيب: ', e.doctor), text('التشخيص: ', e.diagnosis), text('مستشفى: ', e.hospital), stay, text('غيره: ', e.other), text('', e.note)]
+    .filter(Boolean).map(t => `<small>${t}</small>`).join('');
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
