@@ -52,7 +52,7 @@ function render() {
   $('list').innerHTML = shown.map(e => {
     const isIn = e.type === 'deposit';
     const title = isIn ? (e.monthly ? 'دفعة شهرية' : 'دفعة') + (e.member ? ' · ' + e.member : '') : `${e.category} · ${e.member}`;
-    return `<li><button type="button" data-id="${esc(e.id)}"><span>${esc(title)}<small>${esc(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</small></span><span class="${isIn ? 'in' : 'out'}" dir="auto">${isIn ? '+' : '−'} ${esc(money(e.amount))}</span></button></li>`;
+    return `<li><button type="button" data-id="${esc(e.id)}"><span>${esc(title)}<small>${esc(e.date)}</small>${details(e)}</span><span class="${isIn ? 'in' : 'out'}" dir="auto">${isIn ? '+' : '−'} ${esc(money(e.amount))}</span></button></li>`;
   }).join('') || '<li class="empty">ما في حركات لسا</li>';
 }
 
@@ -159,8 +159,10 @@ function openEntry(type, entry) {
   $('member').innerHTML = (expense ? '' : '<option value="">اختار الاسم</option>') + names.map(n => `<option>${esc(n)}</option>`).join('');
   $('amount').value = entry ? entry.amount / 1000 : '';
   if (entry) $('member').value = entry.member || '';
-  const chosen = (entry?.category || '').split(' + ');
+  const chosen = (entry?.category || '').split(' + ').map(k => OLD_KINDS[k] || k);
   categoryBoxes().forEach(box => { box.checked = chosen.includes(box.value); });
+  for (const [, ids] of Object.values(DETAILS)) ids.forEach(id => { $(id).value = entry?.[id] || ''; });
+  showDetails();
   $('date').value = entry?.date || today();
   $('note').value = entry?.note || '';
   $('entryError').textContent = '';
@@ -169,6 +171,20 @@ function openEntry(type, entry) {
 }
 
 const categoryBoxes = () => [...document.querySelectorAll('[name=category]')];
+const checkedKinds = () => categoryBoxes().filter(b => b.checked).map(b => b.value);
+// أسماء الأسباب اللي كانت بالنسخة القديمة
+const OLD_KINDS = { 'دكتور': 'زيارة طبيب', 'صيدلية': 'أدوية من الصيدلية', 'دوا': 'أدوية من الصيدلية' };
+const DETAILS = { doctorFields: ['زيارة طبيب', ['doctor', 'diagnosis']], hospitalFields: ['دخول مستشفى', ['hospital', 'from', 'to']] };
+function showDetails() {
+  for (const [box, [kind]] of Object.entries(DETAILS)) $(box).hidden = entryType !== 'expense' || !checkedKinds().includes(kind);
+}
+$('categoryLabel').addEventListener('change', showDetails);
+
+function details(e) {
+  const stay = e.from ? `من ${e.from}${e.to ? ' إلى ' + e.to : ''}` : '';
+  return [e.doctor && 'الطبيب: ' + e.doctor, e.diagnosis && 'التشخيص: ' + e.diagnosis, e.hospital && 'مستشفى: ' + e.hospital, stay, e.note]
+    .filter(Boolean).map(t => `<small>${esc(t)}</small>`).join('');
+}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 $('entryForm').addEventListener('submit', ev => {
@@ -181,8 +197,13 @@ $('entryForm').addEventListener('submit', ev => {
   entry.member = $('member').value;
   if (entryType === 'expense') {
     // حركة قديمة بسبب غير الخيارين بتحتفظ بسببها إذا ما اخترت إشي
-    entry.category = categoryBoxes().filter(b => b.checked).map(b => b.value).join(' + ') || editing?.category;
-    if (!entry.category) { $('entryError').textContent = 'اختار السبب: دكتور أو صيدلية'; return; }
+    const kinds = checkedKinds();
+    entry.category = kinds.join(' + ') || editing?.category;
+    if (!entry.category) { $('entryError').textContent = 'اختار السبب'; return; }
+    for (const [kind, ids] of Object.values(DETAILS)) {
+      if (kinds.includes(kind)) ids.forEach(id => { const v = $(id).value.trim(); if (v) entry[id] = v; });
+    }
+    if (entry.from && entry.to && entry.to < entry.from) { $('entryError').textContent = 'تاريخ الخروج قبل تاريخ الدخول'; return; }
   }
   if (monthlyFor) entry.monthly = monthlyFor;
   data.entries = data.entries.filter(e => e.id !== entry.id).concat(entry);

@@ -35,8 +35,8 @@
   <button id="monthlyBtn" class="banner" type="button" hidden></button>
 
   <div class="actions">
-    <button id="addExpense" class="primary" type="button">− مصروف (دكتور / صيدلية)</button>
-    <button id="addDeposit" type="button">+ دفعة للصندوق</button>
+    <button id="addDeposit" class="primary" type="button">+ دفعة للصندوق</button>
+    <button id="addExpense" type="button">− مصروف علاج</button>
   </div>
 
   <section>
@@ -82,10 +82,25 @@
     <h2 id="entryTitle"></h2>
     <label id="memberLabel"><span id="memberText"></span><select id="member"></select></label>
     <fieldset id="categoryLabel">
-      <legend>السبب (بتقدر تختار الاثنين)</legend>
-      <label><input type="checkbox" name="category" value="دكتور"> دكتور</label>
-      <label><input type="checkbox" name="category" value="صيدلية"> صيدلية</label>
+      <legend>السبب (بتقدر تختار أكتر من واحد)</legend>
+      <label><input type="checkbox" name="category" value="زيارة طبيب"> زيارة طبيب</label>
+      <label><input type="checkbox" name="category" value="أدوية من الصيدلية"> أدوية من الصيدلية</label>
+      <label><input type="checkbox" name="category" value="دخول مستشفى"> دخول مستشفى</label>
+      <label><input type="checkbox" name="category" value="فحوصات مخبرية"> فحوصات مخبرية</label>
+      <label><input type="checkbox" name="category" value="صور أشعة"> صور أشعة</label>
+      <label><input type="checkbox" name="category" value="أسنان"> أسنان</label>
+      <label><input type="checkbox" name="category" value="نظارات"> نظارات</label>
+      <label><input type="checkbox" name="category" value="غيره"> غيره</label>
     </fieldset>
+    <div id="doctorFields" class="extra" hidden>
+      <label>اسم الطبيب<input id="doctor" maxlength="60" autocomplete="off"></label>
+      <label>التشخيص<input id="diagnosis" maxlength="120" autocomplete="off"></label>
+    </div>
+    <div id="hospitalFields" class="extra" hidden>
+      <label>اسم المستشفى<input id="hospital" maxlength="60" autocomplete="off"></label>
+      <label>من تاريخ<input id="from" type="date"></label>
+      <label>إلى تاريخ<input id="to" type="date"></label>
+    </div>
     <label>التاريخ<input id="date" type="date" required></label>
     <label>المبلغ<input id="amount" inputmode="decimal" autocomplete="off" required></label>
     <label>ملاحظات<input id="note" maxlength="120" autocomplete="off"></label>
