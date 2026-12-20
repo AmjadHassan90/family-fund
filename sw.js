@@ -1,6 +1,6 @@
 // بيخلي التطبيق يفتح بدون إنترنت: الشبكة أولاً، والنسخة المخزنة احتياط
-const CACHE = 'fund-v10';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'heart-192.png', 'heart-512.png'];
+const CACHE = 'fund-v11';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'crescent-192.png', 'crescent-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
